@@ -14,12 +14,21 @@ jobs:
           REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
         run: |
           set -euo pipefail
+          test -n "$CLIENT_ID" || { echo "FALTA YOUTUBE_CLIENT_ID"; exit 1; }
+          test -n "$CLIENT_SECRET" || { echo "FALTA YOUTUBE_CLIENT_SECRET"; exit 1; }
+          test -n "$REFRESH_TOKEN" || { echo "FALTA YOUTUBE_REFRESH_TOKEN"; exit 1; }
           RESP=$(curl -s -X POST https://oauth2.googleapis.com/token \
             -d client_id="$CLIENT_ID" \
             -d client_secret="$CLIENT_SECRET" \
             -d refresh_token="$REFRESH_TOKEN" \
             -d grant_type=refresh_token)
-          TOKEN=$(printf '%s' "$RESP" | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
-          curl -s -H "Authorization: Bearer $TOKEN" \
+          printf '%s' "$RESP" | python3 -c 'import json,sys
+          d=json.load(sys.stdin)
+          if "access_token" not in d:
+              print(d.get("error","sem_error"))
+              print(d.get("error_description","sem_descricao"))
+              raise SystemExit(1)
+          open("/tmp/yt_token","w").write(d["access_token"])'
+          curl -s -H "Authorization: Bearer $(cat /tmp/yt_token)" \
             "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true" \
             | python3 -c 'import json,sys; i=json.load(sys.stdin)["items"][0]; print(i["snippet"]["title"]); print(i["id"])'
