@@ -1,0 +1,25 @@
+name: testar-youtube
+
+on:
+  workflow_dispatch:
+
+jobs:
+  canal:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirmar o canal
+        env:
+          CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+        run: |
+          set -euo pipefail
+          RESP=$(curl -s -X POST https://oauth2.googleapis.com/token \
+            -d client_id="$CLIENT_ID" \
+            -d client_secret="$CLIENT_SECRET" \
+            -d refresh_token="$REFRESH_TOKEN" \
+            -d grant_type=refresh_token)
+          TOKEN=$(printf '%s' "$RESP" | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
+          curl -s -H "Authorization: Bearer $TOKEN" \
+            "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true" \
+            | python3 -c 'import json,sys; i=json.load(sys.stdin)["items"][0]; print(i["snippet"]["title"]); print(i["id"])'
